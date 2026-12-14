@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zuzu's Room</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #160f20;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+h1 {
+  color: #ff9edb;
+  text-shadow: 0 0 12px #ff55bd;
+  margin: 0 0 12px;
+}
+
+.room {
+  position: relative;
+  width: min(1100px, 100%);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 3px solid #e879c5;
+  border-radius: 14px;
+  box-shadow: 0 0 30px #d94caa55;
+  background-image: url("room-background.jpeg");
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Zuzu and movable objects will go on this layer */
+.room-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.night-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: none;
+  z-index: 2;
+}
+
+.pc-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: none;
+  z-index: 2;
+}
+
+.room.is-sleeping .night-background {
+  display: block;
+}
+
+
+.room.is-sleeping #zuzu {
+  display: none;
+}
+
+.room.is-on-call .pc-background {
+  display: block;
+}
+
+.room.is-on-call #zuzu {
+  display: none;
+}
+
+/* Temporary spot for Zuzu's character */
+.zuzu-spot {
+  position: absolute;
+  left: 48%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  color: white;
+  background: #211329bb;
+  border: 1px dashed #ff9edb;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.status {
+  margin-top: 12px;
+  padding: 10px 18px;
+  background: #29172f;
+  border: 1px solid #d96ab7;
+  border-radius: 12px;
+  color: #ffc5e9;
+}
+</style>
+</head>
+
+<body>
+
+<h1>♡ Zuzu's Room ♡</h1>
+
+<div class="room" id="room">
+<img src="nightsleep.png" class="night-background" alt="Zuzu sleeping">
+<img src="vc.png" class="pc-background" alt="Zuzu sitting at her PC">
+<div class="room-layer" id="roomLayer">
+  <img
+    src="idle.png"
+    id="zuzu"
+    alt="Zuzu"
+    style="
+      position: absolute;
+      height: 64%;
+      width: auto;
+      bottom: 5%;
+      left: 48%;
+      transform: translateX(-50%);
+      object-fit: contain;
+    "
+  >
+</div>
+</div>
+
+
+<script>
+const zuzu = document.getElementById("zuzu");
+let walkFrame = 1;
+let walkAnimation;
+const statusText = document.getElementById("status");
+const room = document.getElementById("room");
+
+let isSleeping = false;
+
+async function updateZuzuRoom() {
+  try {
+    const response = await fetch(
+      "http://127.0.0.1:3000/api/state",
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+
+    const isOnCall = data.location === "pc";
+    room.classList.toggle("is-on-call", isOnCall);
+
+    const wasSleeping = isSleeping;
+    isSleeping = data.isAsleep;
+
+    room.classList.toggle("is-sleeping", isSleeping);
+
+    if (isSleeping) {
+      statusText.textContent = "Zuzu is sleeping... ♡";
+    } else if (wasSleeping) {
+      statusText.textContent = "Zuzu is awake! ♡";
+    }
+  } catch (error) {
+    console.log("Waiting for Zuzu's Discord bot...");
+  }
+}
+
+updateZuzuRoom();
+setInterval(updateZuzuRoom, 1000);
+
+const activities = [
+  {
+    name: "wandering around",
+    left: "45%",
+    bottom: "5%"
+  },
+  {
+    name: "playing games",
+    left: "75%",
+    bottom: "5%"
+  },
+  {
+    name: "resting by her bed",
+    left: "18%",
+    bottom: "5%"
+  }
+];
+
+function chooseActivity() {
+  const activity =
+    activities[Math.floor(Math.random() * activities.length)];
+
+  zuzu.style.transition = "left 3s ease-in-out";
+walkFrame = 1;
+zuzu.src = "walk1.png";
+
+clearInterval(walkAnimation);
+walkAnimation = setInterval(() => {
+  walkFrame = (walkFrame % 4) + 1;
+  zuzu.src = `walk${walkFrame}.png`;
+}, 180);
+const currentLeft = parseFloat(zuzu.style.left || "48%");
+const targetLeft = parseFloat(activity.left);
+
+zuzu.style.transform =
+  targetLeft < currentLeft
+    ? "translateX(-50%) scaleX(-1)"
+    : "translateX(-50%)";  
+zuzu.style.left = activity.left;
+
+setTimeout(() => {
+  clearInterval(walkAnimation);
+  zuzu.src = "idle.png";
+}, 3000);  
+
+  const waitTime = 10000 + Math.random() * 10000;
+  setTimeout(chooseActivity, waitTime);
+}
+
+setTimeout(chooseActivity, 3000);
+</script>
+</body>
+</html>
